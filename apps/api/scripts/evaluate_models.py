@@ -15,8 +15,10 @@ import pandas as pd
 
 from app.core.database import SessionLocal
 from app.domain.intelligence import Anomaly
-from app.domain.structure import Building
+from app.domain.structure import Building, Meter
 from app.energy.ledger import query_readings
+from app.energy.schedule import load_schedule
+from app.ml.anomaly_eval import EventWindow, after_hours_occupancy_explainer, score_events
 from app.ml.forecast import evaluate_forecast
 from app.optimization.engine import simulate
 from app.optimization.simulator import PRESETS
@@ -26,54 +28,32 @@ REPORT_PATH = Path(__file__).resolve().parents[2].parent / "docs" / "evaluation_
 
 
 def evaluate_anomaly_detection(db) -> dict:
+    """Event-level precision and recall of the stored anomalies (one row per incident)
+    against the generator's injected ground truth; see app/ml/anomaly_eval.py."""
     if not GT_PATH.exists():
         return {"error": "ground truth file not found; run seed.run_seed first"}
 
     ground_truth = json.loads(GT_PATH.read_text())
-    detected = db.query(Anomaly).all()
+    windows = []
+    for a in db.query(Anomaly).all():
+        evidence = json.loads(a.evidence_json) if a.evidence_json else {}
+        start = pd.Timestamp(evidence.get("event_start", a.timestamp))
+        end = pd.Timestamp(evidence.get("event_end", a.timestamp))
+        zone = db.query(Meter.zone_id).filter(Meter.id == a.meter_id).scalar()
+        windows.append(EventWindow(a.meter_id, start, end, pd.Timestamp(a.timestamp), a.building_id, zone, a.deviation_pct >= 0))
 
-    matched_gt_ids = set()
-    matched_detections = 0
-    for a in detected:
-        for gt in ground_truth:
-            if gt["id"] in matched_gt_ids:
-                continue
-            if gt["meter_id"] != a.meter_id:
-                continue
-            gt_start, gt_end = pd.Timestamp(gt["start"]), pd.Timestamp(gt["end"])
-            # allow a 2-hour tolerance window on either side
-            if gt_start - pd.Timedelta(hours=2) <= a.timestamp <= gt_end + pd.Timedelta(hours=2):
-                matched_gt_ids.add(gt["id"])
-                matched_detections += 1
-                break
-
-    true_positives = len(matched_gt_ids)
-    false_negatives = len(ground_truth) - true_positives
-    false_positives = len(detected) - matched_detections
-
-    precision = matched_detections / len(detected) if detected else 0.0
-    recall = true_positives / len(ground_truth) if ground_truth else 0.0
-    f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
-
-    return {
-        "total_ground_truth_anomalies": len(ground_truth),
-        "total_detected_anomalies": len(detected),
-        "true_positives": true_positives,
-        "false_negatives": false_negatives,
-        "false_positives_vs_ground_truth": false_positives,
-        "precision": round(precision, 3),
-        "recall": round(recall, 3),
-        "f1": round(f1, 3),
-        "note": (
-            "Ground-truth events (after_hours_hvac, unusual_base_load, sensor_outage, "
-            "peak_demand_event, meter_spike) were deliberately injected by the synthetic "
-            "generator. Recall/precision are measured only against these injected cases -- "
-            "many additional detections are naturally-occurring statistical outliers in the "
-            "synthetic data that were not deliberately injected, and are NOT counted as false "
-            "positives here since there is no ground truth for them either way."
-        ),
-    }
-
+    occupancy = pd.read_sql("SELECT zone_id, timestamp, occupant_count FROM occupancy_records", db.bind)
+    explainer = after_hours_occupancy_explainer(occupancy, load_schedule(db))
+    result = score_events(windows, ground_truth, tolerance_hours=2, explained=explainer)
+    result["note"] = (
+        "Counted per event on both sides: a ground-truth event is found when a detected event on the "
+        "same meter overlaps it within 2 hours. 'Explained' detections peak outside opening hours while "
+        "occupants were recorded in that zone; the generator switches HVAC on whenever someone is present, "
+        "so these are real after-hours runs missing from the ground-truth file. Strict precision counts "
+        "them as false positives, precision leaves them out. A multi-seed, held-out comparison with the "
+        "previous rules is in docs/anomaly_benchmark.md."
+    )
+    return result
 
 def evaluate_forecasts(db) -> list[dict]:
     results = []
@@ -131,12 +111,18 @@ def render_report(anomaly_eval, forecast_eval, optimization_eval) -> str:
         "from that run -- nothing here is hand-typed or estimated."
     )
     lines.append("")
-    lines.append("## Anomaly Detection vs. Injected Ground Truth")
+    lines.append("## Anomaly Detection vs. Injected Ground Truth (demo seed 42)")
     lines.append("")
     for k, v in anomaly_eval.items():
-        if k == "note":
+        if k in ("note", "per_type"):
             continue
         lines.append(f"- **{k}**: {v}")
+    if anomaly_eval.get("per_type"):
+        lines.append("")
+        lines.append("| Injected type | Injected | Found |")
+        lines.append("|---|---:|---:|")
+        for t, v in sorted(anomaly_eval["per_type"].items()):
+            lines.append(f"| {t} | {v['injected']} | {v['found']} |")
     lines.append("")
     lines.append(f"> {anomaly_eval.get('note', '')}")
     lines.append("")

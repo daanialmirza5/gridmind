@@ -74,10 +74,17 @@ GRID -> Main Meter -> Asset Category -> Zone.
 
 ## Anomaly Detection
 
-Combined rolling z-score + IQR check (`app/ml/anomaly.py`) — a reading is flagged only
-when *both* methods agree it's unusual. Every anomaly carries its expected/actual values,
-z-score, IQR bounds, and a plain-language probable cause. `/anomalies` shows the evidence
-panel live.
+Seasonal robust z-score (`app/ml/anomaly.py`): each reading is compared with the median
+of the same hour of the week over the surrounding 7 weeks, scaled by that hour's usual
+spread. Unusual hours are grouped into one event per incident, and after-hours use with
+people recorded in the zone is not flagged. Every anomaly carries its expected/actual
+values, z-score, event start/end and a plain-language probable cause. `/anomalies` shows
+the evidence panel live.
+
+Tuned on 3 generated datasets and tested on 8 others it never saw
+([`docs/anomaly_benchmark.md`](docs/anomaly_benchmark.md)): recall 0.72 against 0.49 for
+the previous rules, precision 0.66 against 1.00. It finds 90% of injected after-hours HVAC
+runs against 60%.
 
 ## Waste Detection
 
@@ -161,6 +168,7 @@ building x preset combination. Regenerate with:
 ```bash
 cd apps/api
 python -m scripts.evaluate_models
+python -m scripts.benchmark_anomaly_detection   # held-out seeds -> docs/anomaly_benchmark.md
 ```
 
 ## Screenshots

@@ -36,25 +36,32 @@ downstream of it.
 **Purpose:** flag energy readings that are statistically unusual for their meter and
 time-of-week.
 
-**Method:** combines two checks, both of which must agree before a reading is flagged:
-1. **Robust baseline z-score**: `(actual - expected) / std_dev` using the baseline
-   bucket above (falls back to `expected * 0.1` when a bucket's own std is near zero).
-2. **IQR check**: is the reading outside `[Q1 - 1.5*IQR, Q3 + 1.5*IQR]` of that meter's
-   overall distribution.
+**Method:**
+1. **Expected value**: median of the same meter at the same hour of the week over a
+   7-week window centred on the reading, so it follows the seasons and ignores a single
+   bad week.
+2. **Robust z-score**: `(actual - expected) / scale`, where the scale is the spread of
+   that meter's residuals at that hour of the week (median to 5th or 95th percentile,
+   with the bucket's single largest and smallest values left out, floored at 2% of the
+   meter's 90th-percentile reading).
+3. An hour is flagged when `|z| >= 5` and the reading is at least 10% off.
+4. Flagged hours on one meter less than 2 hours apart become **one event**, stored at its
+   strongest hour with start, end and length in the evidence.
+5. An after-hours rise is dropped when people were recorded in every flagged hour and the
+   reading stays within the meter's normal peak (99th percentile): equipment following
+   occupants is expected, not anomalous.
 
-A reading is flagged only if `|z| >= 2.2`, the IQR check also agrees, and the deviation
-is at least 15% -- three independent guards against flagging normal noise.
+**Evaluation:** both detected and injected anomalies are counted as events, so precision
+and recall use the same unit (`app/ml/anomaly_eval.py`). The threshold was chosen on
+generator seeds 101-103 and is reported on 8 held-out seeds in
+[`anomaly_benchmark.md`](anomaly_benchmark.md), next to the previous rules (z-score plus
+whole-meter IQR). On those seeds recall rose from 0.49 to 0.72 and precision fell from
+1.00 to 0.66, so F1 is about level (0.68 vs 0.65): a trade-off in favour of catching
+after-hours HVAC (90% vs 60% found). `docs/evaluation_report.md` has the demo seed.
 
-**Evaluation** (see `docs/evaluation_report.md` for the actual run):
-Measured against the generator's own injected ground-truth anomalies
-(`seed/output/ground_truth_anomalies.json`), with a +/-2h matching tolerance. Precision
-and recall are reported honestly, including when they are unflattering -- e.g. many
-detections are real statistical outliers that were never deliberately injected, so they
-count as neither a true nor a false positive against the ground truth (there is no label
-for them either way); this is disclosed in the report rather than hidden.
-
-**Limitations:** thresholds are fixed constants, not tuned via a validation set; a
-production system would tune them per-meter-class using a labeled dataset.
+**Limitations:** a frozen sensor on one asset is barely visible on a zone meter that sums
+other assets (35% found); the expected value uses a centred window, so the newest weeks
+are compared with less data; all numbers come from synthetic data.
 
 ---
 

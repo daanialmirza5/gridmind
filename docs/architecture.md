@@ -87,9 +87,9 @@ directly (see `apps/api/tests/unit`) rather than only reachable through HTTP.
    and writes everything into the `meter_readings` ledger table.
 2. `app/energy/baseline.py` buckets historical readings by (meter, day-of-week,
    hour-of-day) to produce an "expected" value and standard deviation per bucket.
-3. `app/ml/anomaly.py` compares each reading to its bucket's expected value using a
-   combined rolling z-score + IQR check, and only flags a reading when *both* agree it's
-   unusual -- see the anomaly detection docstring for why.
+3. `app/ml/anomaly.py` compares each reading with the median of the same hour of the
+   week over the surrounding 7 weeks, flags large robust z-scores and groups them into
+   one event per incident -- see the anomaly detection docstring for why.
 4. `app/energy/waste.py` runs four deterministic IF/THEN rules over the same baseline
    comparison (after-hours HVAC, low-occupancy high-draw, sustained elevated baseline,
    repeated peak-demand events), each carrying the exact numbers that triggered it.
