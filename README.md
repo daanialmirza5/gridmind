@@ -195,7 +195,7 @@ python -m scripts.benchmark_anomaly_detection   # held-out seeds -> docs/anomaly
   template-based Mock provider.
 - **Database**: SQLite for local dev (the ORM layer is Postgres-compatible — swap
   `DATABASE_URL`).
-- **Testing**: pytest (unit + integration, 41 tests), Playwright (E2E, 5 scenarios).
+- **Testing**: pytest (unit + integration, 50 tests), Playwright (E2E, 5 scenarios).
 - **Infra**: Docker, docker-compose, GitHub Actions.
 
 ## Installation
