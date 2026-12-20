@@ -1,5 +1,7 @@
 # GridMind
 
+[![CI](https://github.com/daanialmirza5/gridmind/actions/workflows/ci.yml/badge.svg)](https://github.com/daanialmirza5/gridmind/actions/workflows/ci.yml)
+
 ### See where energy is wasted. Predict what happens next. Optimize before you spend.
 
 GridMind is an **Energy Intelligence + Building Digital Twin + Optimization platform**.
