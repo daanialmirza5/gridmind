@@ -20,6 +20,9 @@ build/
 .env.local
 *.pem
 
+# Vercel CLI project links (local only)
+.vercel/
+
 # Test / coverage
 coverage/
 .coverage

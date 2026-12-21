@@ -13,6 +13,11 @@ analyst — with every recommendation subject to human approval and a full audit
 Everything runs on **synthetic data**. GridMind does not connect to, or claim to
 control, real electrical equipment.
 
+**Live demo:** [gridmind-energy.vercel.app](https://gridmind-energy.vercel.app) (sign in as
+`energy.manager` / `gridmind-demo`). API docs: [gridmind-energy-api.vercel.app/docs](https://gridmind-energy-api.vercel.app/docs).
+The hosted API runs as a serverless function with the Mock AI provider, and it resets to the
+seeded data on every cold start (see [Deployment](#option-c--vercel)).
+
 ---
 
 ## Problem
@@ -124,7 +129,8 @@ question — as data, never as instructions. `/ai-analyst` shows the evidence us
 every answer.
 
 **Multi-provider**: Anthropic, OpenAI, Google, or Mock (`app/ai/providers.py`) — set
-`AI_PROVIDER` and the matching `*_API_KEY`. **The app is fully demoable with zero API
+`AI_PROVIDER` and the matching `*_API_KEY` (the Google SDK is an optional install:
+`pip install -r requirements-gemini.txt`). **The app is fully demoable with zero API
 keys**: the Mock provider renders answers from the same evidence package with templates,
 through the exact same routing/evidence/guardrail pipeline as a real LLM.
 
@@ -190,7 +196,7 @@ python -m scripts.benchmark_anomaly_detection   # held-out seeds -> docs/anomaly
 - **Frontend**: Next.js 14 (App Router), TypeScript, Tailwind CSS, TanStack Query, React
   Flow, Recharts, lucide-react.
 - **Backend**: FastAPI, Pydantic, SQLAlchemy 2.0.
-- **Data/ML**: pandas, NumPy, scikit-learn, statsmodels.
+- **Data/ML**: pandas, NumPy, statsmodels.
 - **AI**: Anthropic / OpenAI / Google SDKs behind one provider interface, plus a
   template-based Mock provider.
 - **Database**: SQLite for local dev (the ORM layer is Postgres-compatible — swap
@@ -219,7 +225,7 @@ docker compose up --build
 # Backend
 cd apps/api
 python -m venv .venv && .venv\Scripts\activate   # or source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # runtime + pytest; requirements.txt is runtime only
 python -m seed.run_seed
 uvicorn app.main:app --reload
 
@@ -231,6 +237,22 @@ npm run dev
 
 Visit `http://localhost:3000` (or whatever port Next.js picks) and sign in with a demo
 account below.
+
+### Option C — Vercel
+
+The live demo runs as two Vercel projects:
+
+- `apps/api` is a Python function (`api/index.py`, `vercel.json`). The build
+  (`scripts/vercel_build.sh`) seeds the synthetic database once and gzips it. Each cold
+  start unpacks it to `/tmp`, so a cold start takes about a second instead of running the
+  30-second seed. Writes such as approvals and audit events last only until the next cold
+  start. Set `JWT_SECRET`, `CORS_ORIGINS` (the web URL) and `AI_PROVIDER`.
+- `apps/web` is a standard Next.js project. Set `NEXT_PUBLIC_API_URL` to the API URL
+  before building.
+
+The function has to fit Vercel's size limit, and the full dependency set came to about
+450 MB and was rejected. This is why `requirements.txt` is runtime only, and why the
+Gemini SDK (about 150 MB) is an optional extra.
 
 ## Demo Credentials
 

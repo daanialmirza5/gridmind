@@ -1,0 +1,9 @@
+tests
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+*.db
+data
+seed/output
+.env

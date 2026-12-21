@@ -1,6 +1,8 @@
+# Runtime dependencies (Docker image and the Vercel function).
+# Tests and tooling: requirements-dev.txt. Gemini provider: requirements-gemini.txt.
 fastapi==0.128.0
 starlette==0.49.1
-uvicorn[standard]==0.32.1
+uvicorn==0.32.1
 sqlalchemy==2.0.36
 pydantic==2.10.3
 pydantic-settings==2.7.0
@@ -9,11 +11,7 @@ bcrypt==4.2.1
 python-multipart==0.0.31
 pandas==2.2.3
 numpy==2.1.3
-scikit-learn==1.5.2
 statsmodels==0.14.4
 anthropic==0.40.0
 openai==1.58.1
-google-generativeai==0.8.3
 httpx==0.27.2
-pytest==9.0.3
-pytest-cov==6.0.0

@@ -1,0 +1,4 @@
+# Optional: the Gemini provider (AI_PROVIDER=google). Its SDK adds about 150 MB, so it is kept
+# out of the base install; without it, AI_PROVIDER=google falls back to the mock provider.
+-r requirements.txt
+google-generativeai==0.8.3

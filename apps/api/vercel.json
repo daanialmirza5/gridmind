@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "echo dependencies are installed by the Python function builder",
+  "buildCommand": "sh scripts/vercel_build.sh",
+  "outputDirectory": "public",
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "includeFiles": "{app,seed,data}/**",
+      "excludeFiles": "{**/tests/**,**/__pycache__/**}"
+    }
+  }
+}
